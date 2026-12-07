@@ -4265,8 +4265,10 @@ function renderNew(){
       ${avail}
       <div class="row-actions" style="margin-top:0">
         ${ui.sample === null ? '' : `<button class="btn" data-build ${busy || !ui.sample ? 'disabled' : ''}>${busy ? 'Lernpaket wird erstellt …' : b ? 'Noch einmal versuchen' : 'Lernpaket erstellen'}</button>`}
+        <button class="btn ghost" data-emptyka ${busy ? 'disabled' : ''}>Ohne Inhalt anlegen</button>
         <button class="btn ghost" data-cancelnew ${busy ? 'disabled' : ''}>Abbrechen</button>
       </div>
+      <p class="hint" style="margin:0">Noch keine Unterlagen? Mit „Ohne Inhalt anlegen“ steht die Klassenarbeit schon drin. Lernseiten und Fragen importierst du später.</p>
       ${busy ? '<p class="hint">Das dauert ein paar Minuten. Lass die App so lange offen.</p>' : ''}
       ${log}
     </div></div>
@@ -4329,6 +4331,20 @@ function jsonBlocks(text){
   }
   if (depth) out.push(null);
   return out;
+}
+/* Klassenarbeit nur mit Titel und Datum anlegen, Themen kommen später */
+function emptyKa(){
+  const f = ui.form, title = f.title.trim();
+  if (!title) { toast('Gib der Klassenarbeit einen Titel.'); return; }
+  if (f.fachId === '__new' && !f.newFach.trim()) { toast('Gib dem neuen Fach einen Namen.'); return; }
+  let fachId = f.fachId;
+  if (fachId === '__new') { fachId = uid('f'); M.faecher.push({ id:fachId, name:f.newFach.trim().slice(0, 60) }); }
+  const id = uid('k');
+  M.arbeiten.push({ id, fachId, title:title.slice(0, 80), date:f.date || '', time:f.date ? (f.time || '') : '' });
+  C[id] = { topics:[], gen:[], info:f.info.trim().slice(0, 4000), updated:0 }; P[id] = blankProg();
+  persist('meta', M); persist('ka-' + id, C[id]); persist('prog-' + id, P[id]);
+  ui.build = null; ui.form = null; openKa(id);
+  toast('Klassenarbeit angelegt. Lernstoff kannst du später importieren.');
 }
 function importKa(){
   const f = ui.form, title = f.title.trim();
@@ -5256,6 +5272,7 @@ $main.addEventListener('click', async e => {
   else if ('cancelnew' in d) { ui.form = null; ui.build = null; go('list'); }
   else if ('build' in d) buildKa();
   else if ('importka' in d) importKa();
+  else if ('emptyka' in d) emptyKa();
   else if (d.fb) fbAction(d.fb);
   else if ('fblogout' in d) fbLogout();
   else if ('backup' in d) saveBackup();
@@ -5462,6 +5479,7 @@ connect();
 const UPDATES = [
   { d:'2026-12-07', t:'Neue Klassenarbeit für EFS 225: Englisch „Enquiry & Offer“ am 09.12.2026. Lernseiten und Fragen kommen bald dazu. Die alte Klassenarbeit verschwindet automatisch.' },
   { d:'2026-12-07', t:'Kognit gibt es jetzt nur noch für die EFS 225. Andere Klassen sind weg.' },
+  { d:'2026-12-07', t:'Neue Klassenarbeit: Mit „Ohne Inhalt anlegen“ trägst du sie schon ein, bevor du Unterlagen hast.' },
   { d:'2026-11-18', t:'Neu unter Profil: Einstellungen. Dort kannst du das Design wechseln, zur Wahl stehen „Aurora“ (Violett), „Sunset“ (Orange) und „Mono“ (Schwarz-Weiß).' },
   { d:'2026-11-18', t:'Neu am PC: Beim Quizzen hast du rechts einen Notizblock für Präfixe, Zwischenergebnisse und Merksätze, mit vielen Formatierungen. Er speichert automatisch, pro Klassenarbeit.' },
   { d:'2026-11-18', t:'„Frag die KI“ antwortet jetzt übersichtlicher: Kernaussage zuerst, dann Stichpunkte, Beispiel und Merksatz, als Chat-Blasen. Halb richtige Aussagen korrigiert sie klar.' },
