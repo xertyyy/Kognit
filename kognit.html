@@ -1143,7 +1143,7 @@ main .btn,main .chip,main .navbtn,main .themebtn{-webkit-backdrop-filter:saturat
 :root{--npw:clamp(300px,28vw,440px)}
 .np,.np-tab{display:none}
 @media (min-width:1100px){
-  body.np-quiz.np-open main{max-width:min(760px,calc(100vw - var(--npw) - 66px));margin-left:max(18px,calc((100vw - var(--npw) - 44px - 760px) / 2));margin-right:auto}
+  body.np-quiz.np-open main,body.np-quiz.np-open header.top{max-width:min(760px,calc(100vw - var(--npw) - 66px));margin-left:max(18px,calc((100vw - var(--npw) - 44px - 760px) / 2));margin-right:auto}
   body.np-quiz.np-open .np{display:flex}
   body.np-quiz:not(.np-open) .np-tab{display:flex}
   .np{position:fixed;z-index:6;top:calc(env(safe-area-inset-top,0px) + 84px);right:22px;bottom:calc(var(--tabbar) + 22px + env(safe-area-inset-bottom,0px));width:var(--npw);
@@ -2206,7 +2206,8 @@ const FREE_BUILTIN = [
   { t:'free', topic:'recht', q:'Nenne die Pflichten von Käufer und Verkäufer aus einem Kaufvertrag (§ 433 BGB).', m:'Verkäufer: Ware übergeben, Eigentum verschaffen, frei von Sach- und Rechtsmängeln liefern. Käufer: Kaufpreis zahlen und Ware abnehmen.' },
   { t:'free', topic:'bezug', q:'Warum vergleicht man Angebote über den Bezugspreis und nicht über den Listenpreis?', m:'Weil Rabatt, Skonto und Bezugskosten bei jedem Lieferanten unterschiedlich sind. Erst der Bezugspreis zeigt, was die Ware wirklich kostet.' }
 ];
-const GRADES = [[92,1,'sehr gut'],[81,2,'gut'],[67,3,'befriedigend'],[50,4,'ausreichend'],[30,5,'mangelhaft'],[0,6,'ungenügend']];
+/* Notenschlüssel der Schule: 99–100 % = 1,0, danach je 2 % eine Zehntelnote schlechter, 1–2 % = 5,9, 0 % = 6 */
+const GRADES = [[99,1,'sehr gut'],[79,2,'gut'],[59,3,'befriedigend'],[39,4,'ausreichend'],[19,5,'mangelhaft'],[0,6,'ungenügend']];
 
 /* ---------- Speicher ---------- */
 const LKEY = k => 'lernblock-' + k;
@@ -3317,7 +3318,12 @@ function parseDe(s){
 function shuffle(a){ a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; }
 function uid(p){ return p + Date.now().toString(36) + Math.random().toString(36).slice(2, 6); }
 function ok(input, val, tol){ const x = parseDe(input); return isFinite(x) && Math.abs(x - val) <= (tol || .02) + 1e-9; }
-function gradeOf(p){ for (const g of GRADES) if (p >= g[0]) return { n:g[1], word:g[2] }; return { n:6, word:'ungenügend' }; }
+function gradeOf(p){
+  const q = Math.max(0, Math.min(100, Math.round(p))), n = q <= 0 ? 6 : Math.round((1 + (50 - Math.ceil(q / 2)) * 0.1) * 10) / 10;
+  const word = n <= 1.5 ? 'sehr gut' : n <= 2.5 ? 'gut' : n <= 3.5 ? 'befriedigend' : n <= 4.5 ? 'ausreichend' : n <= 5.5 ? 'mangelhaft' : 'ungenügend';
+  return { n, word };
+}
+function noteTxt(n){ return String(n).replace('.', ','); }
 function dialog(msg, o){
   o = o || {};
   return new Promise(res => {
@@ -3913,7 +3919,7 @@ function npOpen(on){
 }
 function npSync(){
   npInit();
-  const on = ui.view === 'quiz' && !!ka(ui.ka);
+  const on = ui.view === 'quiz' && !!ka(ui.ka) && topicsOf(ui.ka).length > 0;   // ohne Lernstoff kein Notizblock
   document.body.classList.toggle('np-quiz', on);
   let open = true; try { open = localStorage.getItem(NP_OPEN) !== '0'; } catch(e) {}
   document.body.classList.toggle('np-open', open);
@@ -4036,7 +4042,7 @@ function gradeChart(exams){
   const line = pts.map((q, i) => (i ? 'L' : 'M') + q[0].toFixed(1) + ' ' + q[1].toFixed(1)).join(' ');
   const area = line + ` L ${pts[pts.length - 1][0].toFixed(1)} ${H - B} L ${pts[0][0].toFixed(1)} ${H - B} Z`;
   const grid = [0, 50, 100].map(v => `<line class="grid" x1="${L}" x2="${W - R}" y1="${y(v)}" y2="${y(v)}"/><text x="${L - 6}" y="${y(v) + 4}" text-anchor="end">${v}</text>`).join('');
-  const dots = pts.map((q, i) => `<circle class="pt" cx="${q[0].toFixed(1)}" cy="${q[1].toFixed(1)}" r="4.5"/><text class="gr" x="${q[0].toFixed(1)}" y="${(q[1] - 9).toFixed(1)}" text-anchor="middle">${ex[i].grade}</text><text x="${q[0].toFixed(1)}" y="${H - 6}" text-anchor="middle">${new Date(ex[i].at).toLocaleDateString('de-DE', { day:'2-digit', month:'2-digit' })}</text>`).join('');
+  const dots = pts.map((q, i) => `<circle class="pt" cx="${q[0].toFixed(1)}" cy="${q[1].toFixed(1)}" r="4.5"/><text class="gr" x="${q[0].toFixed(1)}" y="${(q[1] - 9).toFixed(1)}" text-anchor="middle">${noteTxt(ex[i].grade)}</text><text x="${q[0].toFixed(1)}" y="${H - 6}" text-anchor="middle">${new Date(ex[i].at).toLocaleDateString('de-DE', { day:'2-digit', month:'2-digit' })}</text>`).join('');
   return `<div class="card-title">Notenverlauf <small>Prozent und Note</small></div>
     <svg class="chart" viewBox="0 0 ${W} ${H}" role="img" aria-label="Notenverlauf der Probeprüfungen">${grid}${ex.length > 1 ? `<path class="ar" d="${area}"/><path class="ln" d="${line}"/>` : ''}${dots}</svg>`;
 }
@@ -4164,7 +4170,7 @@ function kaRow(a){
     <button class="ka-open" data-open="${a.id}">
       <span class="ring-mini">${ring([{ p:r / 100, r:16, w:5, cls:'rf' }], 40, true)}<b>${r}</b></span>
       <span class="row-main"><span class="row-title"><span class="st">${esc(a.title)}</span></span>
-        <span class="row-sub">${esc(dateText(a))}${dt && !past && !done ? ` <span class="tag soon">${esc(untilText(a))}</span>` : ''}${last ? ` <span class="tag grade">Note ${last.grade}</span>` : ''}</span></span>
+        <span class="row-sub">${esc(dateText(a))}${dt && !past && !done ? ` <span class="tag soon">${esc(untilText(a))}</span>` : ''}${last ? ` <span class="tag grade">Note ${noteTxt(last.grade)}</span>` : ''}</span></span>
       ${I.chev}</button></div>`;
 }
 function renderList(){
@@ -4180,7 +4186,6 @@ function renderList(){
   }).join('');
   const orphans = M.arbeiten.filter(a => !fach(a.fachId));
   $main.innerHTML = `
-    <div class="lt"><h1>Fächer</h1></div>
     <div class="glass list" style="margin-bottom:22px"><button class="row add" data-view-go="help"><span class="add-ic">?</span><span class="row-title">Anleitung: so lädst du deinen eigenen Lernstoff hoch</span></button><button class="row add" data-tour><span class="add-ic">→</span><span class="row-title">Kurze Tour: so funktioniert Kognit</span></button></div>
     ${classMsgHtml()}
     ${classCardHtml()}
@@ -4332,8 +4337,11 @@ function jsonBlocks(text){
   if (depth) out.push(null);
   return out;
 }
+/* Formularwerte direkt aus den Feldern übernehmen, falls ein input-Ereignis gefehlt hat */
+function formSync(){ if (ui.form) document.querySelectorAll('#main [data-ff]').forEach(el => { ui.form[el.dataset.ff] = el.value; }); }
 /* Klassenarbeit nur mit Titel und Datum anlegen, Themen kommen später */
 function emptyKa(){
+  formSync();
   const f = ui.form, title = f.title.trim();
   if (!title) { toast('Gib der Klassenarbeit einen Titel.'); return; }
   if (f.fachId === '__new' && !f.newFach.trim()) { toast('Gib dem neuen Fach einen Namen.'); return; }
@@ -4347,6 +4355,7 @@ function emptyKa(){
   toast('Klassenarbeit angelegt. Lernstoff kannst du später importieren.');
 }
 function importKa(){
+  formSync();
   const f = ui.form, title = f.title.trim();
   if (!title) { toast('Gib der Klassenarbeit einen Titel.'); return; }
   if (f.fachId === '__new' && !f.newFach.trim()) { toast('Gib dem neuen Fach einen Namen.'); return; }
@@ -4603,7 +4612,7 @@ Bei Programmier-Themen: Programmcode NIE in "q" schreiben, sondern ins optionale
 Soll die Person selbst Code schreiben, lass "code" weg: Die Lösung steht NUR in "m", nie in "code" oder "q".
 Jede falsche Antwortmöglichkeit muss nach dem Lernstoff eindeutig falsch sein, nicht nur unüblich oder schlechter Stil. Es darf keine zweite Antwort geben, die man auch als richtig verteidigen kann.
 Der Tipp "h" darf die richtige Antwort weder nennen noch zeigen noch umschreiben.
-Alles auf Deutsch, auch in Antwortmöglichkeiten (z. B. „Fehler“ statt „Error“).`;
+Alles auf Deutsch, auch in Antwortmöglichkeiten (z. B. „Fehler“ statt „Error“). Ausnahme Fremdsprachen (z. B. Englisch): Fachbegriffe, Vokabeln, Beispielsätze, Briefteile und Übersetzungsaufgaben stehen in der Fremdsprache, die Erklärungen auf Deutsch.`;
 
 async function fillTopic(kid, t, text){
   const prompt = `Du bereitest eine Person an einer kaufmännischen Berufsschule in Deutschland auf eine Klassenarbeit vor. Sie fängt fast bei null an.
@@ -4727,7 +4736,7 @@ function renderHome(){
     <div class="glass path">${rows || '<div class="step"><span class="row-sub">Noch keine Themen.</span></div>'}</div>
     <h2 class="group-title">Probeprüfung</h2>
     <div class="glass list"><button class="row" data-goexam><span class="exam-ic">${I.cap}</span>
-      <span class="row-main"><span class="row-title">${last ? 'Zuletzt: Note ' + last.grade : 'Noch keine gemacht'}</span>
+      <span class="row-main"><span class="row-title">${last ? 'Zuletzt: Note ' + noteTxt(last.grade) : 'Noch keine gemacht'}</span>
       <span class="row-sub">${last ? String(last.pct).replace('.', ',') + ' % am ' + new Date(last.at).toLocaleDateString('de-DE') : 'Teste dich wie in der echten Arbeit'}</span></span>${I.chev}</button></div>
     ${statsHtml(kid)}
     <details class="glass settings" ${ui.editOpen ? 'open' : ''}><summary>Klassenarbeit bearbeiten</summary>
@@ -4812,6 +4821,7 @@ function renderQuiz(){
   if (ui.qlogDeck !== ui.deck) { ui.qlog = []; ui.front = ui.idx; ui.qlogDeck = ui.deck; ui.draft = null; }
   if ((ui.front || 0) < ui.idx) ui.front = ui.idx;
   const kid = ui.ka, ts = topicsOf(kid);
+  if (!ts.length) { $main.innerHTML = `<div class="lt"><h1>Quiz</h1></div><div class="glass qcard empty"><p class="qtext">Noch kein Lernstoff</p><p class="hint">Lernseiten und Fragen für diese Klassenarbeit kommen bald dazu.</p></div>`; return; }
   const chips = [`<button class="chip" aria-pressed="${ui.qTopic === 'all'}" data-qt="all">Alles gemischt</button>`].concat(ts.map(x => `<button class="chip" aria-pressed="${ui.qTopic === x.id}" data-qt="${x.id}">${ticon(x)}${esc(x.title)}</button>`)).join('');
   const t = topicOf(kid, ui.qTopic);
   const showMode = hasCalc(kid) && (ui.qTopic === 'all' || (t && t.calcKind));
@@ -5069,7 +5079,7 @@ function examStand(kid){
   const list = rows.map(r => `<div class="ex-t"><span class="ex-t-main"><span class="row-title">${esc(r.t.title)}</span><span class="row-sub">${r.n ? de(r.sum) + ' von ' + r.n + ' richtig' : 'Noch nicht geprüft'}</span></span>${gaugeHtml({ n:r.n, avg:r.avg, label:'Prüfung' }, true)}</div>`).join('');
   return `<aside class="glass ex-side" aria-label="Dein Stand in Prüfungen">
     <p class="ex-side-title">Dein Stand in Prüfungen</p>
-    <div class="ring-big ex-ring anim">${ring([{ p:pct / 100, r:62, w:14, cls }], 150, true)}<div class="hero-center"><b><span data-count="${pct}">${pct}</span><small>%</small></b><span>≈ Note ${g.n}</span></div></div>
+    <div class="ring-big ex-ring anim">${ring([{ p:pct / 100, r:62, w:14, cls }], 150, true)}<div class="hero-center"><b><span data-count="${pct}">${pct}</span><small>%</small></b><span>≈ Note ${noteTxt(g.n)}</span></div></div>
     <p class="ex-side-sub">aus ${cnt} Prüfungsaufgaben · getrennt vom Übungsfortschritt</p>
     <div class="ex-topics">${list}</div>
     ${weak && weak.avg < .85 ? `<button class="btn small ex-weak" data-practice="${weak.t.id}">${I.spark.replace('<svg ', '<svg style="width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:2;stroke-linejoin:round" ')} ${esc(weak.t.title)} üben</button>` : ''}
@@ -5081,7 +5091,7 @@ function renderExam(){
   if (ex.phase === 'start') {
     const avail = examPool(kid).length, hist = (P[kid].exams || []).slice().reverse();
     $main.innerHTML = `<div class="lt"><h1>Probeprüfung</h1></div>
-      <p class="sub">Mit oder ohne Zeitlimit. Ergebnisse siehst du erst am Ende, benotet nach IHK-Schlüssel.</p>
+      <p class="sub">Mit oder ohne Zeitlimit. Ergebnisse siehst du erst am Ende, benotet nach dem Notenschlüssel der Schule.</p>
       <div class="glass pad"><div class="form">
         <label>Anzahl Aufgaben<select id="ex-n">${[10, 15, 20, 30].map(x => `<option ${x === ex.n ? 'selected' : ''}>${x}</option>`).join('')}</select></label>
         <label>Zeitlimit<select id="ex-t">${[[0, 'Ohne Zeitlimit'], [20, '20 Minuten'], [30, '30 Minuten'], [45, '45 Minuten'], [60, '60 Minuten'], [90, '90 Minuten']].map(x => `<option value="${x[0]}" ${x[0] === (ex.tl || 0) ? 'selected' : ''}>${x[1]}</option>`).join('')}</select></label>
@@ -5090,8 +5100,9 @@ function renderExam(){
       </div></div>
       ${examStand(kid)}
       <h2 class="group-title">Notenschlüssel</h2>
-      <div class="glass list">${GRADES.map((g, i) => `<div class="row"><span class="row-main"><span class="row-title">Note ${g[1]}</span><span class="row-sub">${g[2]}</span></span><span class="tag">ab ${g[0]} %</span></div>`).join('')}</div>
-      ${hist.length ? `<h2 class="group-title">Deine Prüfungen</h2><div class="glass list">${hist.map(h => { const has = ((XR[kid] || {}).list || []).some(x => x.at === h.at), inner = `<span class="row-main"><span class="row-title">Note ${h.grade}</span><span class="row-sub">${new Date(h.at).toLocaleDateString('de-DE')}, ${h.n} Aufgaben</span></span><span class="tag">${String(h.pct).replace('.', ',')} %</span>`; return has ? `<button class="row exr-hrow" data-exview="${h.at}" aria-label="Prüfung vom ${new Date(h.at).toLocaleDateString('de-DE')} ansehen">${inner}<span class="exr-chev" aria-hidden="true">›</span></button>` : `<div class="row">${inner}</div>`; }).join('')}</div>` : ''}`;
+      <div class="glass list">${GRADES.map((g, i) => `<div class="row"><span class="row-main"><span class="row-title">Note ${g[1]}</span><span class="row-sub">${g[2]}</span></span><span class="tag">${g[1] === 6 ? 'bei 0 %' : 'ab ' + g[0] + ' %'}</span></div>`).join('')}</div>
+      <p class="footnote">Dazwischen gibt es Zehntelnoten: je 2 % eine Stufe, z. B. 75–76 % = 2,2.</p>
+      ${hist.length ? `<h2 class="group-title">Deine Prüfungen</h2><div class="glass list">${hist.map(h => { const has = ((XR[kid] || {}).list || []).some(x => x.at === h.at), inner = `<span class="row-main"><span class="row-title">Note ${noteTxt(h.grade)}</span><span class="row-sub">${new Date(h.at).toLocaleDateString('de-DE')}, ${h.n} Aufgaben</span></span><span class="tag">${String(h.pct).replace('.', ',')} %</span>`; return has ? `<button class="row exr-hrow" data-exview="${h.at}" aria-label="Prüfung vom ${new Date(h.at).toLocaleDateString('de-DE')} ansehen">${inner}<span class="exr-chev" aria-hidden="true">›</span></button>` : `<div class="row">${inner}</div>`; }).join('')}</div>` : ''}`;
     return;
   }
   if (ex.phase === 'run') {
@@ -5141,10 +5152,10 @@ function renderExamResult(kid, r, live){
     <p class="sub">${live ? 'Gerade abgegeben' : esc(when)} · ${(r.qs || []).length} Aufgaben</p>
     ${live ? '<div class="exr-actions"><button class="btn exr-act" data-exagain>Neue Prüfung</button><button class="btn ghost exr-act" data-view-go="home">Zur Übersicht</button></div>' : ''}
     <section class="glass hero result exr-hero ${tone}">
-      <div class="hero-ring anim">${ring([{ p:r.pct / 100, r:76, w:17, cls:gcls }], 184, true)}<div class="hero-center"><span>Note</span><b>${gn}</b></div></div>
+      <div class="hero-ring anim">${ring([{ p:r.pct / 100, r:76, w:17, cls:gcls }], 184, true)}<div class="hero-center"><span>Note</span><b>${noteTxt(gn)}</b></div></div>
       <div class="hero-legend">
         <div class="legend-item"><i class="${gcls}"></i><span><b>${String(r.pct).replace('.', ',')} %</b></span><small>${de(r.got)} von ${r.max} Punkten</small></div>
-        <div class="legend-item"><i class="rn"></i><span><b>${esc(r.grade.word)}</b></span><small>nach IHK-Schlüssel</small></div>
+        <div class="legend-item"><i class="rn"></i><span><b>${esc(r.grade.word)}</b></span><small>nach Notenschlüssel</small></div>
       </div>
     </section>
     <div class="glass stat-card exr-chart">${gradeChart(P[kid].exams || [])}</div>
@@ -5212,6 +5223,7 @@ $main.addEventListener('change', e => {
   const t = e.target;
   if (t.matches('[data-done]')) { P[ui.ka].done[t.dataset.done] = t.checked; persist('prog-' + ui.ka, P[ui.ka]); render(); }
   else if (t.matches('[data-ff="fachId"]')) { ui.form.fachId = t.value; render(); }
+  else if (t.matches('[data-ff]') && ui.form) ui.form[t.dataset.ff] = t.value;   // Safari meldet Datum/Uhrzeit teils nur per change
   else if (t.matches('[data-files]')) { ui.form.files = ui.form.files.concat(Array.from(t.files || [])); render(); }
   else if (t.id === 'ex-n') ui.exam.n = +t.value;
   else if (t.id === 'ex-t') ui.exam.tl = +t.value;
@@ -5270,7 +5282,7 @@ $main.addEventListener('click', async e => {
   else if (d.newka) { ui.form = { fachId:d.newka, newFach:'', title:'', date:'', time:'07:40', info:'', files:[] }; ui.build = null; go('new'); }
   else if (d.rmfile) { ui.form.files.splice(+d.rmfile, 1); render(); }
   else if ('cancelnew' in d) { ui.form = null; ui.build = null; go('list'); }
-  else if ('build' in d) buildKa();
+  else if ('build' in d) { formSync(); buildKa(); }
   else if ('importka' in d) importKa();
   else if ('emptyka' in d) emptyKa();
   else if (d.fb) fbAction(d.fb);
@@ -5479,6 +5491,7 @@ connect();
 const UPDATES = [
   { d:'2026-12-07', t:'Neue Klassenarbeit für EFS 225: Englisch „Enquiry & Offer“ am 09.12.2026. Lernseiten und Fragen kommen bald dazu. Die alte Klassenarbeit verschwindet automatisch.' },
   { d:'2026-12-07', t:'Kognit gibt es jetzt nur noch für die EFS 225. Andere Klassen sind weg.' },
+  { d:'2026-12-07', t:'Die Probeprüfung benotet jetzt mit dem Notenschlüssel der Schule, mit Zehntelnoten (z. B. 75–76 % = 2,2).' },
   { d:'2026-12-07', t:'Neue Klassenarbeit: Mit „Ohne Inhalt anlegen“ trägst du sie schon ein, bevor du Unterlagen hast.' },
   { d:'2026-11-18', t:'Neu unter Profil: Einstellungen. Dort kannst du das Design wechseln, zur Wahl stehen „Aurora“ (Violett), „Sunset“ (Orange) und „Mono“ (Schwarz-Weiß).' },
   { d:'2026-11-18', t:'Neu am PC: Beim Quizzen hast du rechts einen Notizblock für Präfixe, Zwischenergebnisse und Merksätze, mit vielen Formatierungen. Er speichert automatisch, pro Klassenarbeit.' },
