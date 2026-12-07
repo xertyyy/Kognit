@@ -2716,12 +2716,15 @@ async function loadClassList(){
     const q = await fb.fs.collection('classes').get(), arr = [];
     q.forEach(d => { const x = d.data() || {}; arr.push({ id:d.id, name:String(x.name || d.id).slice(0, 40) }); });
     if (!arr.length) DEFAULT_CLASSES.forEach(c => arr.push(c));
-    arr.sort((a, b) => a.name.localeCompare(b.name, 'de')); cls.list = arr;
+    cls.list = DEFAULT_CLASSES.map(c => arr.find(x => x.id === c.id) || c);   // Kognit gibt es nur noch für EFS 225
   } catch(e) {}
 }
 async function classSync(){
   const cid = myClass();
   if (!fb.user || !cid) { cls.info = null; cls.board = null; return; }
+  if (!DEFAULT_CLASSES.some(c => c.id === cid)) {   // andere Klassen gibt es nicht mehr: neu wählen (EFS 225 oder keine)
+    M.profile = Object.assign({}, M.profile, { classId:null, asked:false }); persist('meta', M); cls.info = null; cls.board = null; cls.me = null; return;
+  }
   try {
     const d = await fb.fs.doc('classes/' + cid).get();
     const x = d.exists ? d.data() || {} : {};
@@ -2738,6 +2741,13 @@ async function classSync(){
     { const ff = fach('f-' + cid); if (ff && ff.name !== cls.info.name) { ff.name = cls.info.name; persist('meta', M); } }
     const nx = cls.info.next, kid = classKaId();
     if (!nx || !kid) return;
+    { const old = M.arbeiten.filter(a => a.classKa && a.id !== kid);   // vorherige aktive Klassenarbeit raus
+      if (old.length) {
+        M.arbeiten = M.arbeiten.filter(a => !old.includes(a));
+        M.faecher = M.faecher.filter(f => !/^f-/.test(f.id) || f.id === 'f-' + cid || M.arbeiten.some(a => a.fachId === f.id) || !old.some(a => a.fachId === f.id));
+        if (old.some(a => a.id === ui.ka)) ui.ka = kid;
+        persist('meta', M);
+      } }
     if (kid !== nx.id) {
       const fid = 'f-' + cid;
       if (!fach(fid)) M.faecher.push({ id:fid, name:cls.info.name });
@@ -2986,10 +2996,9 @@ function renderAdmin(){
     <div class="lt"><h1>Admin-Panel</h1></div>
     <section><h2 class="group-title">Klasse</h2>
       <div class="glass pad"><div class="form">
-        <label>Klasse w\u00e4hlen<select id="adm-class">${cls.list.map(c => `<option value="${esc(c.id)}" ${c.id === adm.cid ? 'selected' : ''}>${esc(c.name)}</option>`).join('')}</select></label>
+<input type="hidden" id="adm-class" value="${esc(adm.cid || DEFAULT_CLASSES[0].id)}">
         ${i ? `<label>Name<input id="adm-name" type="text" maxlength="40" value="${esc(i.name)}"></label>
-        <div class="row-actions" style="margin-top:0"><button class="btn small" data-admrename>Umbenennen</button><button class="btn small danger" data-admdelete>Klasse l\u00f6schen</button></div>` : '<p class="hint" style="margin:0">L\u00e4dt \u2026</p>'}
-        <div class="row field" style="padding:0"><input id="ad-newclass" type="text" maxlength="40" placeholder="Neue Klasse, z. B. EFS 226" aria-label="Name der neuen Klasse"><button class="btn small" data-adnewclass>Anlegen</button></div>
+        <div class="row-actions" style="margin-top:0"><button class="btn small" data-admrename>Umbenennen</button></div>` : '<p class="hint" style="margin:0">L\u00e4dt \u2026</p>'}
       </div></div></section>
     <section><h2 class="group-title">N\u00e4chste Klassenarbeit</h2>
       <div class="glass pad"><div class="form">
@@ -5451,6 +5460,8 @@ navPush();
 connect();
 /* ---------- Updates-Leiste (nur PC): neueste Einträge oben, kurz und in Du-Form ---------- */
 const UPDATES = [
+  { d:'2026-12-07', t:'Neue Klassenarbeit für EFS 225: Englisch „Enquiry & Offer“ am 09.12.2026. Lernseiten und Fragen kommen bald dazu. Die alte Klassenarbeit verschwindet automatisch.' },
+  { d:'2026-12-07', t:'Kognit gibt es jetzt nur noch für die EFS 225. Andere Klassen sind weg.' },
   { d:'2026-11-18', t:'Neu unter Profil: Einstellungen. Dort kannst du das Design wechseln, zur Wahl stehen „Aurora“ (Violett), „Sunset“ (Orange) und „Mono“ (Schwarz-Weiß).' },
   { d:'2026-11-18', t:'Neu am PC: Beim Quizzen hast du rechts einen Notizblock für Präfixe, Zwischenergebnisse und Merksätze, mit vielen Formatierungen. Er speichert automatisch, pro Klassenarbeit.' },
   { d:'2026-11-18', t:'„Frag die KI“ antwortet jetzt übersichtlicher: Kernaussage zuerst, dann Stichpunkte, Beispiel und Merksatz, als Chat-Blasen. Halb richtige Aussagen korrigiert sie klar.' },
